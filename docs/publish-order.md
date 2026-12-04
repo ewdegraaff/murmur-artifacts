@@ -71,3 +71,29 @@ mur install ewdegraaff/hook-quiet@0.1.0
 mur install ewdegraaff/skill-release-checklist@0.1.0
 npx skills add ewdegraaff/murmur-artifacts --skill skill-release-checklist --list
 ```
+
+## 5. Move the latest index to schema 1
+
+`mur` and MAP read only a schema 1 `artifacts-index.json`, and the indexes above are in the earlier
+`schema_version` 2 format. Only the latest release's index is read for what it lists, so only the
+index on `tool-drift-v0.3.0` changes. That release was published with immutability off, so its
+asset can be replaced. The other releases keep their indexes, as releases made before schema 1
+do; MAP still counts a well-formed earlier index on an older release as one that parses.
+
+The schema 1 index is written by `scripts/convert-index.sh` in `murmur-nexus/murmur-artifacts`,
+with a `mur` that writes schema 1, from the four zips that index lists:
+
+```bash
+export MUR_BIN=<path to a mur that writes schema 1>
+gh release download tool-drift-v0.3.0 --repo ewdegraaff/murmur-artifacts --pattern artifacts-index.json --dir old
+../murmur-artifacts/scripts/convert-index.sh old/artifacts-index.json -o release/schema1/artifacts-index.json \
+  --repo ewdegraaff/murmur-artifacts --downloads downloads
+gh release upload tool-drift-v0.3.0 release/schema1/artifacts-index.json --clobber
+```
+
+It lists what MAP's `crawler/testdata/ewdegraaff/tool-drift-v0.3.0.artifacts-index.json` lists, with the same digests.
+Then the checks in section 4 pass with that `mur`, after allowing the scope:
+
+```bash
+mur config set -g registry.scopes.allow murmur,ewdegraaff
+```
