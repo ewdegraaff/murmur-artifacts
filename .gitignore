@@ -1,0 +1,9 @@
+# Built files. They are made from the sources named in artifacts/, and published as release assets.
+dist/
+release/
+*.mur.zip
+.DS_Store
+
+# Nexus
+/logs/
+/.murmur/
