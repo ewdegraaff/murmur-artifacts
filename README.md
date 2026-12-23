@@ -6,15 +6,14 @@ A private [Murmur](https://murmur.nexus) artifact source for `ewdegraaff`. Not e
 |---|---|---|
 | [`preset-runtime-rust-sdlc`](artifacts/preset-runtime-rust-sdlc.md) | preset | 0.28.0 |
 
-## Build and publish
+## Publish
+
+Put the new version and its sha256 in `artifacts.tsv`, merge to `main`, then push the next minor tag. CI builds, attests and publishes whatever is new.
 
 ```bash
-scripts/build-preset-runtime-rust-sdlc.sh          # builds dist/, checks the sha256 in artifacts.tsv
-scripts/publish.sh dist/<file>.mur.zip --dry-run   # checks everything, uploads nothing
-scripts/publish.sh dist/<file>.mur.zip
+git tag v0.2.0 && git push origin v0.2.0
+scripts/make-release.sh v0.2.0 --out /tmp/rel    # the same build, locally, to check first
 ```
-
-Releases are immutable: a tag is used once.
 
 ## Install
 

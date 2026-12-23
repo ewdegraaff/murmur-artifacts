@@ -1,0 +1,250 @@
+name: build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to run again, only while it has no published release (e.g. v0.1.0)'
+        required: true
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
+# Publish a GitHub Release for a version tag. The tag, v0.1.0, v0.2.0, ..., is only the trigger: it
+# says nothing about the version of any artifact inside. A release adds every artifact version that
+# artifacts.tsv lists and the latest release does not, and carries the index of every version so far,
+# which is what `mur install ewdegraaff/<name>@<version>` reads from the latest release.
+#
+# To publish: bump the artifact (or point its build script at a new source), put its new version and
+# sha256 in artifacts.tsv, merge to main, then push the next minor tag: git tag v0.2.0 && git push
+# origin v0.2.0
+#
+#   1. verify   - the tag is v<major>.<minor>.0 and the newest v* tag, it has no published release,
+#                 and artifacts.tsv lists a version the latest release lacks.
+#   2. release  - builds what is new with scripts/build-<name>.sh, checks each against artifacts.tsv
+#                 and writes the index. Uploads nothing to the release.
+#   3. attest   - signs a build provenance attestation over every zip, and a
+#                 <zip>.sigstore.json bundle beside each. The only job with id-token.
+#   4. publish  - verifies each attestation, uploads zips, bundles and index to a DRAFT release,
+#                 checks the draft holds every asset, publishes it, and checks it is immutable.
+#   5. install  - installs every new version through a real mur from the public release, and fails
+#                 unless mur reports it attested.
+#
+# The repository has immutable releases on: a published release and its tag can never change, so a
+# mistake means the next minor tag.
+
+jobs:
+  verify:
+    name: Verify the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Check the tag is v<major>.<minor>.0
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.0$ ]]; then
+            echo "::error::$TAG is not v<major>.<minor>.0; releases bump the minor version only"
+            exit 1
+          fi
+
+      - name: Refuse a tag that already has a published release
+        run: |
+          if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" = false ]; then
+              echo "::error::$TAG already has a published release, which cannot be changed. Tag the next minor version."
+              exit 1
+            fi
+          fi
+
+      # `mur install` reads the index of the latest release only, and publishing marks this one latest.
+      # An older tag would replace the newest index with one that lacks every version since.
+      - name: Check the tag is the newest release tag
+        run: |
+          newest=$(git tag --list 'v*' --sort=-version:refname | head -1)
+          if [ "$TAG" != "$newest" ]; then
+            echo "::error::$TAG is not the newest v* tag ($newest); only the newest tag may publish"
+            exit 1
+          fi
+
+  release:
+    name: Build and index
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      payloads: ${{ steps.count.outputs.payloads }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the pinned mur and nexus
+        run: |
+          ./scripts/install-tools.sh "$RUNNER_TEMP/tools/bin"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Build what is new and write the index
+        run: ./scripts/make-release.sh "$TAG" --out "$RUNNER_TEMP/release"
+
+      - name: Count the payloads
+        id: count
+        run: echo "payloads=$(ls "$RUNNER_TEMP"/release/*.mur.zip | wc -l)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  # The one job that may mint a signing identity. It runs no build and no code from the repository:
+  # it signs the digests of the zips the release job packed.
+  attest:
+    name: Attest the payloads
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      # One statement names every zip, so one bundle covers them all.
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.mur.zip
+
+      # `mur install` looks for <payload file>.sigstore.json beside each payload on the release.
+      - name: Name the bundle beside each payload
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          mkdir bundles
+          for zip in release/*.mur.zip; do
+            cp "$BUNDLE" "bundles/$(basename "$zip").sigstore.json"
+          done
+          ls -l bundles
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles
+          path: bundles
+          if-no-files-found: error
+
+  publish:
+    name: Create GitHub Release
+    needs: [release, attest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundles
+          path: release
+
+      - name: Verify each attestation against this workflow
+        run: |
+          for zip in release/*.mur.zip; do
+            gh attestation verify "$zip" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build.yml"
+          done
+
+      - name: List release assets
+        run: ls -l release
+
+      # An immutable release takes no asset once published: draft, every asset, then publish.
+      - name: Create the draft release with every asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.TAG }}
+          files: release/*
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          draft: true
+
+      - name: Check the draft holds every asset
+        run: |
+          want=$(find release -maxdepth 1 -type f | wc -l)
+          have=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+          echo "release/ holds $want files, the draft holds $have assets"
+          [ "$want" = "$have" ] || { echo "::error::the draft is incomplete, so it is not published. Run again for the same tag."; exit 1; }
+
+      - name: Publish the release
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+      - name: Check the release is immutable and attested
+        run: |
+          immutable=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isImmutable --jq .isImmutable)
+          echo "isImmutable=$immutable"
+          [ "$immutable" = true ] || { echo "::error::$TAG is published but not immutable. Turn on release immutability in the settings."; exit 1; }
+          # The release attestation lands a little after publishing; look for up to three minutes.
+          for attempt in $(seq 1 12); do
+            if gh release verify "$TAG" --repo "$GITHUB_REPOSITORY"; then exit 0; fi
+            echo "the release attestation is not there yet (try $attempt of 12), waiting 15 s"
+            sleep 15
+          done
+          echo "::error::$TAG is published and immutable, but its release attestation did not verify within three minutes."
+          exit 1
+
+  install:
+    name: Install what was published
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the pinned mur and nexus
+        run: |
+          ./scripts/install-tools.sh "$RUNNER_TEMP/tools/bin"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      # A fresh HOME, the scope allowed, no source configured: the way a stranger installs. mur must
+      # report the install attested by this workflow and must not warn W-REG-005.
+      - name: Install every version this release added
+        run: |
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          mur config set -g registry.scopes.allow "murmur,$owner"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern artifacts-index.json --dir "$RUNNER_TEMP"
+          jq -r --arg tag "$TAG" '.artifacts[] | . as $e | ($e, ($e.previous_versions[]?)) | select(.release == $tag) | "\($e.scope)/\($e.name)@\(.version)"' \
+            "$RUNNER_TEMP/artifacts-index.json" > "$RUNNER_TEMP/new.txt"
+          [ -s "$RUNNER_TEMP/new.txt" ] || { echo "::error::the index lists no version for $TAG"; exit 1; }
+          while read -r ref; do
+            out=$(mur install -g "$ref" 2>&1); echo "$out"
+            echo "$out" | grep -q "attested by" || { echo "::error::$ref was not reported attested"; exit 1; }
+            ! echo "$out" | grep -q "W-REG-005" || { echo "::error::$ref installed with the unattested warning"; exit 1; }
+          done < "$RUNNER_TEMP/new.txt"
