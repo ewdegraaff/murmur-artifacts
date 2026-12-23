@@ -1,0 +1,128 @@
+lock_version: 3
+artifacts:
+- name: murmur/driver-claude-code
+  resolved_version: 0.16.0
+  sha256:
+    any: b3e14786f636d3daa08d8f3355b059ed31bcca86afbc53970ba4315d9ce22bf6
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.57.0
+    file: driver-claude-code-0.16.0.mur.zip
+    asset_id: 913377094
+    attestation_asset_id: 913377095
+- name: murmur/tool-read
+  resolved_version: 0.7.0
+  sha256:
+    any: 471ce8ea0e93b6accf21642829f65b3305ddc5895631a1e746bcd27234ca21d2
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-read-0.7.0.mur.zip
+    asset_id: 870911160
+    attestation_asset_id: 870911171
+- name: murmur/tool-write
+  resolved_version: 0.7.0
+  sha256:
+    any: 9d61bc396f9d788341d9b27d70ba550bcaffe12d2e2b331dc94e23de576b44f6
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-write-0.7.0.mur.zip
+    asset_id: 870911146
+    attestation_asset_id: 870911148
+- name: murmur/tool-edit
+  resolved_version: 0.7.0
+  sha256:
+    any: e0ee4814510ae89c24e7d0d08944f405cfdb666c69ce8434ae8a2fbba1fe096a
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-edit-0.7.0.mur.zip
+    asset_id: 870911181
+    attestation_asset_id: 870911172
+- name: murmur/tool-find
+  resolved_version: 0.7.0
+  sha256:
+    any: 854a832957da609b5b2e48d110a01aba0899f982238e8edbeb09de24eb5d88ae
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-find-0.7.0.mur.zip
+    asset_id: 870911174
+    attestation_asset_id: 870911179
+- name: murmur/hook-diff-summary
+  resolved_version: 0.13.0
+  sha256:
+    any: 36df4f98f30d3bc63559decb1ce40fb4bd0469bd65d0cd8e015adc297642bb8f
+  origin: operator
+  owner_id: 190196424
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.33.0
+    file: hook-diff-summary-0.13.0.mur.zip
+    asset_id: 687030544
+- name: murmur/tool-corpus
+  resolved_version: 0.12.0
+  sha256:
+    any: 61021e6fb0ab8cc00a0240b9766363431aa0f91a88e073b8c0630855be0f8d32
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-corpus-0.12.0.mur.zip
+    asset_id: 870911186
+    attestation_asset_id: 870911177
+- name: murmur/tool-nexus-trigger
+  resolved_version: 0.2.0
+  sha256:
+    any: 01467a755aab6c007872698fdd655bcb08381455e9ce74405fd53254a943bcb5
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.51.0
+    file: tool-nexus-trigger-0.2.0.mur.zip
+    asset_id: 870911164
+    attestation_asset_id: 870911154
+- name: murmur/hook-command-guard
+  resolved_version: 0.1.0
+  sha256:
+    any: 88df5887316cdd391a5ce5de26bff4d9fb4499179103c2bb6ce18abe492b135e
+  origin: operator
+  owner_id: 190196424
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.36.0
+    file: hook-command-guard-0.1.0.mur.zip
+    asset_id: 706223520
+- name: murmur/tool-github
+  resolved_version: 0.18.0
+  sha256:
+    any: 9182fd3e353fdceeb55b09438f2f3494dbf7436f2bb83b4fd772038c38ca6503
+  origin: operator
+  owner_id: 190196424
+  signer: https://github.com/murmur-nexus/murmur-artifacts/.github/workflows/build.yml
+  download:
+    source: github:murmur-nexus/murmur-artifacts
+    release: v0.56.0
+    file: tool-github-0.18.0.mur.zip
+    asset_id: 899888058
+    attestation_asset_id: 899888057
